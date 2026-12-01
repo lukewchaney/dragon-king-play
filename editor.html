@@ -146,6 +146,8 @@ header .stack { max-width: 100% }
         <label>Exit X goes to<input id="f-X" placeholder="map name"></label>
         <label>Stairs ^ go to<input id="f-up" placeholder="map name"></label>
         <label data-modes="map">Darkness<select id="f-dark"><option value="">Ordinary (dim at worst)</option><option value="magic">Whole map: magical darkness</option></select></label>
+        <label data-modes="map">Shrine (Y on a dais) at<input id="f-shrine" placeholder="col,row"></label>
+        <label data-modes="map" class="wide">Taller ceilings (high:)<input id="f-high" placeholder="c0,r0-c1,r1=6"></label>
         <label>Enemies<select id="f-aware"><option value="no">Unaware (must see you)</option><option value="yes">Aware (come at once)</option></select></label>
       </div>
     </section>
@@ -242,6 +244,10 @@ const TOOLS = [
   ["K", "Key (opens the locked doors +)", "#c9a23a", "Things", "msb"],
   ["L", "Lamp (lit)", "#f4c95d", "Light", "msb"], ["l", "Lamp (unlit)", "#7a6630", "Light", "msb"],
   ["X", "Exit to map", "#e2ac3e", "Travel", "msb"], ["^", "Stairs", "#8a8a9a", "Travel", "msb"],
+  ["i", "Column (archers hide behind it)", "#d9c9a0", "Ruins", "mb"], ["x", "Fallen column", "#b8a888", "Ruins", "mb"],
+  ["@", "Stone circle (its centre square)", "#9a8a70", "Ruins", "m"], ["d", "Sand dune (map edges)", "#e0c080", "Ruins", "m"],
+  ["u", "Boulder", "#7a6450", "Ruins", "mb"], ["r", "Rock hill / cliff", "#5a4636", "Ruins", "m"],
+  ["Y", "Sarcophagus (smoke; Shrine field = on a dais)", "#2a2a2a", "Ruins", "m"],
   ["Q", "Lever (opens nearest gate)", "#b03a2a", "Mechanisms", "mb"], ["P", "Pressure plate (opens nearest gate)", "#7a7266", "Mechanisms", "mb"],
   ["R", "Raised floor (walkway, tower top)", "#6e5a40", "Mechanisms", "mb"], ["U", "Lift (next to raised floor)", "#c0a060", "Mechanisms", "mb"],
 ];
@@ -459,8 +465,15 @@ function loadText(text) {
   $("f-X").value = hd.X || ""; $("f-up").value = hd["^"] || "";
   $("f-dark").value = hd.darkness === "magic" ? "magic" : ""; $("f-aware").value = hd.aware === "yes" ? "yes" : "no";
   for (let i = 1; i <= 9; i++) $("f-N" + i).value = hd["N" + i] || "";
+  $("f-shrine").value = hd.shrine || ""; $("f-high").value = hd.high || "";
+  extraHd = Object.fromEntries(Object.entries(hd).filter(([k]) => !KNOWN_HD.has(k)));   // kept as they are (torches, wall_h, labels...)
   undo.length = 0; render(); update();
 }
+// headers the panels set; any other header in a loaded map (torches:, wall_h:, label_X:, start_<key>: ...) is kept as it is
+const KNOWN_HD = new Set(["name", "planner", "settlement", "base", "type", "ground", "wall", "ceiling", "outdoor", "H", "road", "plaza",
+  "citywall", "citywall_h", "palisade", "fronts", "place", "camp", "faction", "N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "X", "^",
+  "darkness", "aware", "shrine", "high"]);
+let extraHd = {};
 function has(ch) { return grid.some(r => r.includes(ch)); }
 function toText() {
   const hd = [`name: ${$("f-name").value}`];
@@ -484,6 +497,9 @@ function toText() {
   if ($("f-up").value) hd.push(`^: ${$("f-up").value}`);
   if (mode === "map" && $("f-dark").value) hd.push(`darkness: ${$("f-dark").value}`);
   if ($("f-aware").value === "yes") hd.push(`aware: yes`);
+  if (mode === "map" && has("Y") && $("f-shrine").value.trim()) hd.push(`shrine: ${$("f-shrine").value.trim()}`);
+  if (mode === "map" && $("f-high").value.trim()) hd.push(`high: ${$("f-high").value.trim()}`);
+  for (const [k, v] of Object.entries(extraHd)) hd.push(`${k}: ${v}`);
   return hd.join("\n") + "\n---\n" + grid.map(r => r.join("").replace(/\s+$/, "")).join("\n") + "\n";
 }
 
@@ -643,7 +659,7 @@ async function makeLink() {
   $("play").href = `${GAME}?room=map&data=${data}`;
 }
 for (const id of ["f-name", "f-type", "f-ground", "f-wall", "f-ceiling", "f-outdoor", "f-H", "f-X", "f-up", "f-dark", "f-aware", "f-settlement", "f-base",
-  "f-faction", "f-camp", "f-road", "f-plaza", "f-citywall", "f-citywall_h", "f-palisade",
+  "f-faction", "f-camp", "f-road", "f-plaza", "f-citywall", "f-citywall_h", "f-palisade", "f-shrine", "f-high",
   ...Object.keys(FRONT_LETTERS).map(c => "f-front-" + c), ...Array.from({length: 9}, (_, i) => "f-N" + (i + 1))])
   $(id).addEventListener("input", () => { if (id.startsWith("f-front-")) render(); update(); });
 $("btn-resize").addEventListener("click", () => {
